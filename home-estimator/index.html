@@ -23,6 +23,20 @@
       <p class="hint">Contingency covers surprises (rot, wiring, permits). 10–20% is typical.</p>
     </section>
 
+    <section id="ai" class="card" aria-label="AI-assisted estimate" hidden>
+      <h2>✨ Describe your project</h2>
+      <p id="ai-off" class="hint" hidden>AI suggestions are off. Set <code>ANTHROPIC_API_KEY</code> on the server to turn them on.</p>
+      <div id="ai-form">
+        <label>In your own words
+          <textarea id="ai-text" rows="4" maxlength="2000"
+            placeholder="e.g. Repaint the 12x10 master bedroom (8 ft ceilings), put new vinyl plank flooring in it, and replace 3 windows. Mid-range finishes."></textarea>
+        </label>
+        <button id="ai-go" class="primary" type="button">Suggest estimates</button>
+      </div>
+      <p id="ai-status" class="hint" role="status"></p>
+      <div id="ai-result"></div>
+    </section>
+
     <section class="card" aria-label="New estimate">
       <h2>New estimate</h2>
       <label>Project

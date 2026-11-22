@@ -40,3 +40,11 @@ const a = C.estimate({ projectId: 'doors', tier: 'budget', quantity: 1 });
 assert.strictEqual(C.sum([a, null, a]).total, Math.round(a.total * 2 * 100) / 100);
 
 console.log('all tests passed');
+
+// catalog.json (read by server.py for the AI prompt) must match the cost tables
+const cat = require('./catalog.json');
+assert.deepStrictEqual(cat.tiers, C.TIERS.map((t) => t.id));
+assert.deepStrictEqual(cat.projects,
+  C.PROJECTS.map((p) => ({ id: p.id, name: p.name, unit: p.unit, mode: p.mode, note: p.note })),
+  'catalog.json is out of date; regenerate it from costs.js');
+console.log('catalog in sync');

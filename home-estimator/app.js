@@ -103,13 +103,94 @@
       h('div', { class: 'legend' }, key('mat', 'Materials', e.materials), key('lab', 'Labor', e.labor), key('con', 'Contingency', e.contingency)));
   }
 
+  function pushItem(item) {
+    state.items.push({ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), ...item });
+  }
   function addItem() {
     const q = formQuantity();
     if (!(q > 0)) return;
-    state.items.push({ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), projectId: form.projectId, tier: form.tier, quantity: q, name: $('name').value.trim() });
+    pushItem({ projectId: form.projectId, tier: form.tier, quantity: q, name: $('name').value.trim() });
     $('name').value = '';
     save();
     renderBudget();
+  }
+
+  // ---- AI-assisted suggestions (the server calls Claude; the key never reaches the browser) ----
+  async function initAi() {
+    let status;
+    try {
+      const r = await fetch('api/status');
+      if (!r.ok) return;
+      status = await r.json();
+    } catch (e) { return; } // opened as a plain file, or no server: leave the AI panel hidden
+    $('ai').hidden = false;
+    if (!status.ai) { $('ai-off').hidden = false; $('ai-form').hidden = true; return; }
+    $('ai-go').addEventListener('click', runAi);
+  }
+
+  function setAiStatus(msg, isError) {
+    const s = $('ai-status');
+    s.textContent = msg; s.classList.toggle('error', !!isError);
+  }
+
+  async function runAi() {
+    const description = $('ai-text').value.trim();
+    if (!description) { setAiStatus('Describe the project first.', true); return; }
+    $('ai-go').disabled = true; $('ai-result').replaceChildren();
+    setAiStatus('Thinking… this can take up to a minute.');
+    try {
+      const r = await fetch('api/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description, tier: form.tier }) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'Request failed (' + r.status + ')');
+      setAiStatus('');
+      renderSuggestions(data);
+    } catch (e) {
+      setAiStatus(e.message || 'Something went wrong.', true);
+    } finally {
+      $('ai-go').disabled = false;
+    }
+  }
+
+  function noteList(title, lines) {
+    return lines.length ? [h('p', { class: 'notes-title' }, title), h('ul', { class: 'notes' }, lines.map((l) => h('li', {}, l)))] : [];
+  }
+
+  function renderSuggestions(data) {
+    const priced = data.items.map((s) => ({ s, p: projectOf(s.projectId), e: est(s) })).filter((x) => x.p && x.e);
+    const out = $('ai-result');
+    const kids = [];
+    if (data.summary) kids.push(h('p', {}, data.summary));
+    if (priced.length) {
+      const sum1 = sum(priced.map((x) => x.e));
+      const buttons = [];
+      const addOne = (x, btn) => {
+        if (x.added) return;
+        x.added = true;
+        pushItem({ projectId: x.s.projectId, tier: x.s.tier, quantity: x.s.quantity, name: x.s.label });
+        btn.textContent = 'Added'; btn.disabled = true;
+      };
+      const rows = priced.map((x) => {
+        const { s, p, e } = x;
+        const btn = h('button', { type: 'button', class: 'icon' }, 'Add');
+        btn.addEventListener('click', () => { addOne(x, btn); save(); renderBudget(); });
+        buttons.push(btn);
+        return h('li', {},
+          h('div', { class: 'what' }, p.icon + ' ' + (s.label ? s.label + ' · ' : '') + p.name),
+          h('div', { class: 'cost' }, money(e.total)),
+          h('div', { class: 'detail' }, tierLabel(s.tier) + ' · ' + qtyText(s.quantity) + ' ' + p.unit + (s.reasoning ? ' — ' + s.reasoning : '')),
+          btn);
+      });
+      const all = h('button', { type: 'button', class: 'primary' }, 'Add all (' + money(sum1.total) + ')');
+      all.addEventListener('click', () => {
+        priced.forEach((x, i) => addOne(x, buttons[i])); // skips ones already added
+        save(); renderBudget(); all.disabled = true; all.textContent = 'All added';
+      });
+      kids.push(h('ul', { class: 'sugg' }, rows), all);
+    } else {
+      kids.push(h('p', { class: 'hint' }, 'No priceable work found in that description.'));
+    }
+    kids.push(...noteList('Assumptions', data.assumptions), ...noteList('Not covered by the price tables', data.unsupported), ...noteList('Questions to refine this', data.questions));
+    out.replaceChildren(...kids);
   }
 
   // ---- budget list ----
@@ -192,6 +273,7 @@
     $('clear').addEventListener('click', () => { if (confirm('Remove every estimate from your budget?')) { state.items = []; save(); renderBudget(); } });
 
     renderDims(); renderPreview(); renderBudget();
+    initAi();
   }
   init();
 })();

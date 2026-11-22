@@ -1,0 +1,114 @@
+{
+  "tiers": [
+    "budget",
+    "standard",
+    "premium"
+  ],
+  "projects": [
+    {
+      "id": "paint-interior",
+      "name": "Interior painting",
+      "unit": "sq ft of wall",
+      "mode": "walls",
+      "note": "Walls only, one primer + two coats. Subtract large windows and doors yourself if you enter the total directly."
+    },
+    {
+      "id": "paint-exterior",
+      "name": "Exterior painting",
+      "unit": "sq ft of wall",
+      "mode": "walls",
+      "note": "Includes basic scraping and prep. Heavy repairs cost extra."
+    },
+    {
+      "id": "floor-hard",
+      "name": "Laminate / vinyl plank / hardwood",
+      "unit": "sq ft",
+      "mode": "area",
+      "note": "Budget is laminate, Standard is luxury vinyl plank, Premium is hardwood."
+    },
+    {
+      "id": "floor-carpet",
+      "name": "Carpet",
+      "unit": "sq ft",
+      "mode": "area",
+      "note": "Includes pad and installation."
+    },
+    {
+      "id": "floor-tile",
+      "name": "Tile flooring",
+      "unit": "sq ft",
+      "mode": "area",
+      "note": "Includes thinset and grout. Subfloor repair is extra."
+    },
+    {
+      "id": "drywall",
+      "name": "Drywall install / repair",
+      "unit": "sq ft",
+      "mode": "area",
+      "note": "Hang, tape, mud and sand. Enter the area of wall or ceiling to be covered."
+    },
+    {
+      "id": "insulation",
+      "name": "Insulation",
+      "unit": "sq ft",
+      "mode": "area",
+      "note": "Attic or wall cavity area. Spray foam is at the Premium end."
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen remodel",
+      "unit": "sq ft of kitchen",
+      "mode": "area",
+      "note": "Cabinets, counters, flooring, fixtures and installation. Moving plumbing or walls is extra."
+    },
+    {
+      "id": "bathroom",
+      "name": "Bathroom remodel",
+      "unit": "bathroom",
+      "mode": "count",
+      "note": "Full gut-and-replace of a typical full bathroom."
+    },
+    {
+      "id": "deck",
+      "name": "Deck",
+      "unit": "sq ft",
+      "mode": "area",
+      "note": "Budget is pressure-treated lumber, Standard is composite, Premium is hardwood or high-end composite."
+    },
+    {
+      "id": "roof",
+      "name": "Roof replacement",
+      "unit": "sq ft of roof",
+      "mode": "area",
+      "note": "Tear-off and replace. Roof area is larger than the floor plan because of pitch."
+    },
+    {
+      "id": "fence",
+      "name": "Fence",
+      "unit": "linear ft",
+      "mode": "linear",
+      "note": "Budget is chain link or basic wood, Premium is vinyl, iron or cedar."
+    },
+    {
+      "id": "windows",
+      "name": "Window replacement",
+      "unit": "window",
+      "mode": "count",
+      "note": "Standard-size double-hung windows, installed."
+    },
+    {
+      "id": "doors",
+      "name": "Interior doors",
+      "unit": "door",
+      "mode": "count",
+      "note": "Pre-hung interior door with hardware."
+    },
+    {
+      "id": "electrical",
+      "name": "Outlets / fixtures",
+      "unit": "outlet or fixture",
+      "mode": "count",
+      "note": "Replacing or adding to an existing circuit. A new panel or rewiring is far more."
+    }
+  ]
+}
