@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home Improvement Estimator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>🔨 Home Improvement Estimator</h1>
+    <p class="sub">Ballpark costs for planning. Not a contractor quote.</p>
+  </header>
+
+  <main>
+    <section class="card settings" aria-label="Budget settings">
+      <label>Where is the project?
+        <select id="region"></select>
+      </label>
+      <label>Contingency
+        <span class="suffix"><input id="contingency" type="number" min="0" max="100" step="1" inputmode="numeric"><span>%</span></span>
+      </label>
+      <p class="hint">Contingency covers surprises (rot, wiring, permits). 10–20% is typical.</p>
+    </section>
+
+    <section class="card" aria-label="New estimate">
+      <h2>New estimate</h2>
+      <label>Project
+        <select id="project"></select>
+      </label>
+      <p id="note" class="hint"></p>
+
+      <fieldset>
+        <legend>Quality</legend>
+        <div id="tiers" class="seg" role="radiogroup"></div>
+      </fieldset>
+
+      <div id="dims"></div>
+
+      <label>Label (optional)
+        <input id="name" type="text" maxlength="60" placeholder="e.g. Master bedroom">
+      </label>
+
+      <div id="preview" class="preview" aria-live="polite"></div>
+      <button id="add" class="primary" type="button">Add to budget</button>
+    </section>
+
+    <section class="card" aria-label="Your budget">
+      <div class="row-head">
+        <h2>Your budget</h2>
+        <div class="actions no-print">
+          <button id="csv" type="button">Download CSV</button>
+          <button id="print" type="button">Print / PDF</button>
+          <button id="clear" type="button" class="danger">Clear all</button>
+        </div>
+      </div>
+      <p id="budget-meta" class="hint"></p>
+      <div id="budget"></div>
+    </section>
+  </main>
+
+  <script src="costs.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
