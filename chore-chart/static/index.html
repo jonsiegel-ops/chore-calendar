@@ -4,28 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Chore Chart</title>
+  <link rel="preload" href="outfit.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="fit.js"></script>
 </head>
 <body data-screensaver>
-  <header class="top">
-    <h1 id="title">Chore Chart</h1>
-    <nav class="nav">
-      <a class="nav-btn" href="/calendar">📅 Calendar</a>
-      <a class="nav-btn" href="/stats">📊 This week</a>
-      <a class="nav-btn icon-only" href="/admin" aria-label="Settings">⚙️</a>
-    </nav>
-    <div class="when">
-      <div id="day" class="day"></div>
-      <div id="clock" class="clock"></div>
+  <div class="sky" aria-hidden="true"></div>
+  <header class="hero">
+    <div class="hero-main">
+      <div id="clock" class="big-clock"></div>
+      <div id="greeting" class="greeting"></div>
+      <div id="date" class="date"></div>
+    </div>
+    <div class="hero-side">
+      <div id="weather" class="weather" hidden></div>
+      <nav class="nav">
+        <a href="/calendar" aria-label="Calendar">📅</a>
+        <a href="/stats" aria-label="This week's stats">📊</a>
+        <a href="/admin" aria-label="Settings">⚙️</a>
+      </nav>
     </div>
   </header>
 
   <a id="today-cal" class="today-cal" href="/calendar" hidden>
-    <div class="today-cal-head">
-      <div class="today-cal-title">📅 Today</div>
-      <div id="weather" class="weather" hidden></div>
-    </div>
     <div id="today-events" class="today-events" hidden></div>
     <div id="countdowns" class="countdowns" hidden></div>
   </a>
@@ -33,7 +34,6 @@
   <main id="board" class="board"></main>
 
   <div id="offline" class="offline" hidden>Can't reach the chore server — retrying…</div>
-  <div id="confetti" class="confetti" aria-hidden="true"></div>
 
   <script src="display.js"></script>
   <script src="app.js"></script>

@@ -38,6 +38,15 @@
     document.documentElement.classList.toggle("night", isNight());
   }
 
+  // Give an element a kid's color, plus a lighter version that shows up on the dark night glass.
+  window.setKidColor = function (el, hex) {
+    var lite = [1, 3, 5].map(function (i) {
+      return Math.round(parseInt(hex.substr(i, 2), 16) * 0.55 + 255 * 0.45);
+    });
+    el.style.setProperty("--kid", hex);
+    el.style.setProperty("--kid-lite", "rgb(" + lite.join(",") + ")");
+  };
+
   // ---------- full screen ----------
   // Browsers only allow full screen right after a tap, and leaving the page
   // exits it, so we ask again on the next tap after each page load.

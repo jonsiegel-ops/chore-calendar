@@ -9,11 +9,10 @@
   var loadedAt = Date.now();
 
   var $board = document.getElementById("board");
-  var $title = document.getElementById("title");
-  var $day = document.getElementById("day");
+  var $greeting = document.getElementById("greeting");
+  var $date = document.getElementById("date");
   var $clock = document.getElementById("clock");
   var $offline = document.getElementById("offline");
-  var $confetti = document.getElementById("confetti");
   var $todayCal = document.getElementById("today-cal");
   var $todayEvents = document.getElementById("today-events");
   var $weather = document.getElementById("weather");
@@ -22,11 +21,13 @@
   var calendarSetUp = false;
   var weather = null;
   var countdowns = [];
-  var WEATHER_ICONS = {
-    "clear-night": "🌙", "cloudy": "☁️", "exceptional": "⚠️", "fog": "🌫️", "hail": "🌨️",
-    "lightning": "🌩️", "lightning-rainy": "⛈️", "partlycloudy": "⛅", "pouring": "🌧️",
-    "rainy": "🌦️", "snowy": "❄️", "snowy-rainy": "🌨️", "sunny": "☀️", "windy": "💨", "windy-variant": "💨"
-  };
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December"];
+  var RING = 283; // length of the progress ring's circle (r = 45)
+  var layout = null; // what the board was last built from; rebuilt only when it changes
+  var cols = {};     // kid id -> the elements to update
+  var party = null;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -39,11 +40,25 @@
     return kid.chores.length > 0 && kid.chores.every(function (c) { return c.done; });
   }
 
+  // Build the board only when kids or chores change. Everything else is updated in
+  // place, so animations aren't cut off by the next poll.
   function render() {
-    $title.textContent = board.title;
     document.title = board.title;
-    $day.textContent = board.weekday;
+    renderGreeting();
+    var key = JSON.stringify(board.kids.map(function (k) {
+      return [k.id, k.name, k.emoji, k.color, k.chores.map(function (c) { return [c.id, c.title, c.emoji, c.stars]; })];
+    }));
+    if (key !== layout) {
+      layout = key;
+      build();
+    }
+    board.kids.forEach(update);
+    fitBoard();
+  }
+
+  function build() {
     $board.innerHTML = "";
+    cols = {};
 
     if (!board.kids.length) {
       var setup = el("div", "setup");
@@ -58,40 +73,83 @@
 
     board.kids.forEach(function (kid) {
       var col = el("section", "kid");
-      col.style.setProperty("--kid", kid.color);
+      setKidColor(col, kid.color);
 
       var head = el("div", "kid-head");
-      head.appendChild(el("div", "avatar", kid.emoji));
-      head.appendChild(el("div", "kid-name", kid.name));
-      head.appendChild(el("div", "stars", "⭐ " + kid.stars_week));
+      var ring = el("div", "ring");
+      ring.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/>' +
+        '<circle class="arc" cx="50" cy="50" r="45"/></svg>';
+      ring.appendChild(el("div", "avatar", kid.emoji));
+      head.appendChild(ring);
+      var id = el("div", "kid-id");
+      id.appendChild(el("div", "kid-name", kid.name));
+      var stars = el("div", "stars");
+      id.appendChild(stars);
+      head.appendChild(id);
       col.appendChild(head);
-
-      var doneCount = kid.chores.filter(function (c) { return c.done; }).length;
-      var bar = el("div", "progress");
-      var fill = el("span");
-      fill.style.width = kid.chores.length ? (100 * doneCount / kid.chores.length) + "%" : "0";
-      bar.appendChild(fill);
-      col.appendChild(bar);
 
       var list = el("div", "chores");
       if (!kid.chores.length) list.appendChild(el("div", "empty", "No chores today 🎈"));
-
+      var buttons = {};
       kid.chores.forEach(function (chore) {
-        var key = kid.id + "/" + chore.id;
-        var btn = el("button", "chore" + (chore.done ? " done" : "") + (busy[key] ? " busy" : ""));
+        var btn = el("button", "chore");
         btn.type = "button";
         btn.appendChild(el("span", "icon", chore.emoji));
         btn.appendChild(el("span", "label", chore.title));
         if (chore.stars > 1) btn.appendChild(el("span", "pts", "⭐×" + chore.stars));
-        btn.appendChild(el("span", "check", "✓"));
-        btn.addEventListener("click", function () { toggle(kid, chore, key); });
+        btn.insertAdjacentHTML("beforeend",
+          '<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 12.500l3.700 3.700 7.300-8"/></svg>');
+        btn.addEventListener("click", function () { toggle(kid.id, chore.id); });
         list.appendChild(btn);
+        buttons[chore.id] = btn;
       });
+      var done = el("div", "all-done", "All done! 🎉");
+      list.appendChild(done);
       col.appendChild(list);
-
-      if (allDone(kid)) col.appendChild(el("div", "all-done", "All done! 🎉"));
       $board.appendChild(col);
+      cols[kid.id] = { col: col, arc: ring.querySelector(".arc"), stars: stars, buttons: buttons, done: done };
     });
+  }
+
+  function update(kid) {
+    var c = cols[kid.id];
+    var count = kid.chores.filter(function (x) { return x.done; }).length;
+    c.stars.textContent = "⭐ " + kid.stars_week;
+    c.arc.style.strokeDashoffset = kid.chores.length ? RING * (1 - count / kid.chores.length) : RING;
+    c.arc.style.opacity = count ? 1 : 0;
+    c.done.hidden = !allDone(kid);
+    c.col.classList.toggle("complete", allDone(kid));
+    kid.chores.forEach(function (chore) {
+      c.buttons[chore.id].classList.toggle("done", chore.done);
+      c.buttons[chore.id].setAttribute("aria-pressed", chore.done);
+    });
+  }
+
+  // When a kid's chores don't fit, switch to smaller kid headers and buttons.
+  function fitBoard() {
+    $board.classList.remove("compact");
+    if (window.innerWidth <= 700) return;
+    // Outside full screen, the fridge's toolbar covers a strip at the bottom of the page.
+    var full = document.fullscreenElement || document.webkitFullscreenElement;
+    var hidden = !full && window.innerHeight > window.innerWidth ? window.innerHeight * 0.07 : 0;
+    var tight = Object.keys(cols).some(function (id) {
+      var list = cols[id].done.parentNode;
+      var last = list.lastElementChild.hidden ? list.lastElementChild.previousElementSibling : list.lastElementChild;
+      return last && last.offsetTop + last.offsetHeight - list.offsetTop > list.clientHeight - hidden;
+    });
+    $board.classList.toggle("compact", tight);
+  }
+
+  function renderGreeting() {
+    var now = new Date(), h = now.getHours();
+    var hello = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 21 ? "Good evening" : "Good night";
+    var names = board ? board.kids.map(function (k) { return k.name; }) : [];
+    var who = names.length > 3 ? "everyone"
+      : names.length > 1 ? names.slice(0, -1).join(", ") + " & " + names[names.length - 1] : names[0];
+    $greeting.textContent = hello + (who ? ", " + who : "");
+    // A custom chart title from Settings still shows; the default would only repeat the obvious.
+    var title = board && board.title !== "Chore Chart" ? " · " + board.title : "";
+    $date.textContent = DAYS[now.getDay()] + ", " + MONTHS[now.getMonth()] + " " + now.getDate() + title;
   }
 
   function api(method, path, body) {
@@ -110,58 +168,96 @@
 
   function online(ok) { $offline.hidden = ok; }
 
+  function find(kidId, choreId) {
+    var kid = board.kids.filter(function (k) { return k.id === kidId; })[0];
+    return { kid: kid, chore: kid && kid.chores.filter(function (c) { return c.id === choreId; })[0] };
+  }
+
+  function accept(data) {
+    board = data;
+    // Keep taps that are still on their way to the server, so they don't flicker back.
+    Object.keys(busy).forEach(function (key) {
+      var chore = find(busy[key].kid, busy[key].chore).chore;
+      if (chore) chore.done = busy[key].done;
+    });
+    online(true);
+    render();
+  }
+
   function refresh() {
     if (Object.keys(busy).length) return Promise.resolve();
     return api("GET", "/api/board").then(function (data) {
-      board = data;
-      online(true);
-      render();
+      if (!Object.keys(busy).length) accept(data); // a tap since then makes this out of date
     }, function () { online(false); });
   }
 
-  function toggle(kid, chore, key) {
-    if (busy[key]) return;
-    var wasDone = allDone(kid);
-    busy[key] = true;
-    chore.done = !chore.done; // optimistic
+  function toggle(kidId, choreId) {
+    var key = kidId + "/" + choreId;
+    var chore = find(kidId, choreId).chore;
+    if (busy[key] || !chore) return;
+    chore.done = !chore.done; // show it right away
+    busy[key] = { kid: kidId, chore: choreId, done: chore.done };
     render();
+    if (chore.done) reward(cols[kidId].buttons[choreId], chore.stars);
 
-    api("POST", "/api/toggle", { kid: kid.id, chore: chore.id }).then(function (data) {
+    api("POST", "/api/toggle", { kid: kidId, chore: choreId }).then(function (data) {
+      var finished = busy[key].done;
       delete busy[key];
-      board = data;
-      online(true);
-      render();
-      var after = board.kids.filter(function (k) { return k.id === kid.id; })[0];
-      var btn = findButton(kid.id, chore.id);
-      if (btn && btn.classList.contains("done")) btn.classList.add("pop");
-      if (after && !wasDone && allDone(after)) celebrate(after.color);
+      accept(data);
+      // Let the ring finish filling before the celebration covers it.
+      if (finished) setTimeout(function () {
+        var kid = find(kidId, choreId).kid;
+        if (kid && allDone(kid)) celebrate(kid);
+      }, 700);
     }, function () {
       delete busy[key];
+      chore.done = !chore.done;
+      render();
       online(false);
       refresh();
     });
   }
 
-  function findButton(kidId, choreId) {
-    var k = board.kids.map(function (x) { return x.id; }).indexOf(kidId);
-    if (k < 0) return null;
-    var c = board.kids[k].chores.map(function (x) { return x.id; }).indexOf(choreId);
-    var col = $board.children[k];
-    return col ? col.querySelectorAll(".chore")[c] : null;
+  function reward(btn, stars) {
+    btn.classList.remove("pop");
+    void btn.offsetWidth; // restart the animation
+    btn.classList.add("pop");
+    // Attached to the kid's card, not the button, so the scrolling list can't clip it.
+    var col = btn.parentNode.parentNode;
+    var box = col.getBoundingClientRect(), check = btn.querySelector(".check").getBoundingClientRect();
+    var plus = el("span", "plus-one", "+" + stars + " ⭐");
+    plus.style.right = Math.round(box.right - check.right) + "px";
+    plus.style.top = Math.round(check.top - box.top - check.height * 0.5) + "px";
+    col.appendChild(plus);
+    setTimeout(function () { if (plus.parentNode) plus.parentNode.removeChild(plus); }, 1000);
   }
 
-  function celebrate(color) {
-    var colors = [color, "#ffd23f", "#ff6b9a", "#3ec1ff", "#7ed957"];
-    for (var i = 0; i < 90; i++) {
-      var p = document.createElement("i");
-      p.style.left = Math.random() * 100 + "vw";
-      p.style.background = colors[i % colors.length];
-      p.style.animationDuration = 1.8 + Math.random() * 1.8 + "s";
-      p.style.animationDelay = Math.random() * 0.5 + "s";
-      p.style.transform = "rotate(" + Math.random() * 360 + "deg)";
-      $confetti.appendChild(p);
+  function celebrate(kid) {
+    endParty();
+    var root = el("div", "party");
+    var colors = ["#ffd84a", "#ff8fb0", "#7fdcff", "#ffffff", "#b4ff8a"];
+    for (var i = 0; i < 26; i++) {
+      var star = el("i");
+      var angle = i / 26 * 2 * Math.PI, reach = 38 + i * 83 % 40;
+      star.style.setProperty("--x", Math.round(Math.cos(angle) * reach) + "vmin");
+      star.style.setProperty("--y", Math.round(Math.sin(angle) * reach * 1.25) + "vmin");
+      star.style.setProperty("--size", 4 + i * 17 % 6 + "vmin");
+      star.style.setProperty("--color", colors[i % 5]);
+      star.style.animationDelay = (i % 5) * 0.09 + "s";
+      root.appendChild(star);
     }
-    setTimeout(function () { $confetti.innerHTML = ""; }, 4500);
+    root.appendChild(el("div", "party-avatar", kid.emoji || "🎉"));
+    root.appendChild(el("div", "party-text", kid.name + " finished everything!"));
+    root.addEventListener("click", endParty);
+    document.body.appendChild(root);
+    party = { root: root, timer: setTimeout(endParty, 5000) };
+  }
+
+  function endParty() {
+    if (!party) return;
+    clearTimeout(party.timer);
+    party.root.parentNode.removeChild(party.root);
+    party = null;
   }
 
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
@@ -198,7 +294,8 @@
 
   function showTodayCard() {
     $todayEvents.hidden = !calendarSetUp;
-    $todayCal.hidden = !calendarSetUp && !weather && !countdowns.length;
+    $todayCal.hidden = !calendarSetUp && !countdowns.length;
+    fitBoard();
   }
 
   function loadToday() {
@@ -210,6 +307,37 @@
     }, function () { /* keep showing what we had */ });
   }
 
+  // Animated weather pictures, put together from a few shared pieces.
+  function weatherPicture(condition) {
+    var sun = '<g class="wx-rays" stroke="#ffab1a" stroke-width="5" stroke-linecap="round">' +
+      [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) {
+        return '<path d="M38 8V2" transform="rotate(' + a + ' 38 34)"/>';
+      }).join("") + '</g><circle cx="38" cy="34" r="19" fill="#ffc53a"/>';
+    var moon = '<path d="M56 50A25 25 0 1 1 44 8a20 20 0 0 0 12 42z" fill="#ffe9a8"/>';
+    function cloud(color) {
+      return '<path class="wx-cloud" d="M40 58a13 13 0 0 1 1-26 17 17 0 0 1 32-3 14.500 14.500 0 0 1 3 29z" fill="' + color + '"/>';
+    }
+    function falling(cls, shape) {
+      return [44, 57, 70].map(function (x, i) {
+        return '<g transform="translate(' + x + ' 62)"><g class="' + cls + '" style="animation-delay:-' + i * 0.45 + 's">' + shape + "</g></g>";
+      }).join("");
+    }
+    var drops = falling("wx-drop", '<path d="M0 0l-2 8" stroke="#2f7de0" stroke-width="4" stroke-linecap="round"/>');
+    var flakes = falling("wx-flake", '<circle r="3.500" cy="4" fill="#fff" stroke="#9cc4ee"/>');
+    var bolt = '<path class="wx-bolt" d="M60 50l-11 15h8l-3 13 13-17h-8l5-11z" fill="#ffd21f" stroke="#c98a00"/>';
+    var wind = '<g class="wx-cloud" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round">' +
+      '<path d="M10 28h44a9 9 0 1 0-9-9M10 42h62a9 9 0 1 1-9 9M10 56h32"/></g>';
+    var fog = '<g class="wx-cloud" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M12 22h58M22 36h58M12 50h58"/></g>';
+    var pictures = {
+      "sunny": sun, "clear-night": moon, "partlycloudy": sun + cloud("#fff"), "cloudy": cloud("#fff"),
+      "rainy": cloud("#eef1fa") + drops, "pouring": cloud("#c9d0e4") + drops, "hail": cloud("#c9d0e4") + flakes,
+      "snowy": cloud("#fff") + flakes, "snowy-rainy": cloud("#eef1fa") + drops + flakes,
+      "lightning": cloud("#c9d0e4") + bolt, "lightning-rainy": cloud("#c9d0e4") + drops + bolt,
+      "windy": wind, "windy-variant": wind, "fog": fog
+    };
+    return '<svg class="weather-icon" viewBox="0 0 92 80" aria-hidden="true">' + (pictures[condition] || cloud("#fff")) + "</svg>";
+  }
+
   function round(t) { return t == null ? "" : Math.round(t) + "°"; }
 
   function loadWeather() {
@@ -217,14 +345,16 @@
       weather = data.weather;
       $weather.hidden = !weather;
       if (weather) {
-        $weather.innerHTML = "";
-        $weather.appendChild(el("span", "weather-icon", WEATHER_ICONS[weather.condition] || "🌡️"));
-        $weather.appendChild(el("span", "weather-temp", round(weather.temperature)));
+        $weather.innerHTML = weatherPicture(weather.condition);
+        var text = el("div");
+        text.appendChild(el("div", "weather-temp", round(weather.temperature)));
         if (weather.high != null) {
-          $weather.appendChild(el("span", "weather-range", "↑" + round(weather.high) + " ↓" + round(weather.low)));
+          text.appendChild(el("div", "weather-range", "High " + round(weather.high) +
+            (weather.low != null ? " Low " + round(weather.low) : "")));
         }
+        $weather.appendChild(text);
       }
-      showTodayCard();
+      fitBoard();
     }, function () { /* keep showing what we had */ });
   }
 
@@ -247,7 +377,11 @@
   function tick() {
     var now = new Date();
     var h = now.getHours();
-    $clock.textContent = ((h + 11) % 12 + 1) + ":" + pad(now.getMinutes()) + (h < 12 ? " am" : " pm");
+    var time = ((h + 11) % 12 + 1) + ":" + pad(now.getMinutes());
+    if ($clock.textContent !== time) {
+      $clock.textContent = time;
+      renderGreeting();
+    }
 
     // New day: fetch the fresh board right away instead of waiting for the poll.
     var today = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
@@ -268,5 +402,6 @@
   setInterval(loadToday, CALENDAR_MS);
   setInterval(loadWeather, CALENDAR_MS);
   setInterval(loadCountdowns, 2 * 60 * 1000);
+  window.addEventListener("resize", fitBoard);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
 })();

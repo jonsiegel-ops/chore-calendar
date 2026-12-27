@@ -4,17 +4,18 @@ A touch-friendly chore chart for kids, shown on a Samsung Family Hub fridge
 screen and hosted on a Raspberry Pi.
 
 - **Fridge view** (`/`): one column per kid with today's chores. Kids tap a chore to check it off
-  (tap again to undo). It shows weekly stars and a progress bar, and plays confetti when a kid finishes everything.
+  (tap again to undo). It shows weekly stars and a progress ring,
+  and plays a full-screen celebration when a kid finishes everything. The header has a clock, a greeting and the weather.
   Once a calendar is set up, today's events appear in a panel above the chores (finished ones fade out);
   tap it to open the full calendar.
-- **Weekly stats** (`/stats`, the **📊 This week** button): how many chores each kid has done this week,
+- **Weekly stats** (`/stats`, the **📊** button): how many chores each kid has done this week,
   out of how many so far, with a day-by-day bar chart. Use the arrows to look back at earlier weeks
   (history is kept for about 90 days). The screen returns to the chart after 3 minutes untouched.
-- **Calendar** (`/calendar`, the **📅 Calendar** button): the next two weeks from one or more
+- **Calendar** (`/calendar`, the **📅** button): the next two weeks from one or more
   calendars. Use private iCloud calendars through Home Assistant, or any public calendar link.
   See [Adding a private iCloud calendar](#adding-a-private-icloud-calendar).
 - **Fridge extras** (all under **Fridge display**, **Countdowns** and **Weather** in Settings):
-  - **Weather:** the current temperature and today's high and low in the Today card, from a Home Assistant weather entity.
+  - **Weather:** the current temperature and today's high and low in the header, with an animated picture, from a Home Assistant weather entity.
   - **Countdowns:** chips like "🎂 Shai's birthday · 12 days". Mark birthdays and holidays **Every year**.
   - **Night mode:** dark colors between the times you choose (8 pm to 6:30 am by default).
   - **Photo screensaver:** after a few idle minutes, a slideshow of your photos with a big clock. Tap to go back.

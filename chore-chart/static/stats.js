@@ -61,7 +61,7 @@
 
     stats.kids.forEach(function (kid) {
       var col = el("section", "kid stat-card");
-      col.style.setProperty("--kid", kid.color);
+      setKidColor(col, kid.color);
 
       var head = el("div", "kid-head");
       head.appendChild(el("div", "avatar", kid.emoji));

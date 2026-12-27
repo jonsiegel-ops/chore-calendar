@@ -270,7 +270,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         # The fridge browser should always pick up new versions of the page.
-        if getattr(self, "photo_cacheable", False):
+        if getattr(self, "cacheable", False):
             self.send_header("Cache-Control", "max-age=31536000, immutable")
         else:
             self.send_header("Cache-Control", "no-store")
@@ -304,7 +304,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", types.get(ext, "application/octet-stream"))
         self.send_header("Content-Length", str(len(data)))
-        self.photo_cacheable = True  # names never change, so the fridge can keep them
+        self.cacheable = True
         self.end_headers()
         self.wfile.write(data)
 
@@ -314,7 +314,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        self.photo_cacheable = False
+        # Photos and the font never change under the same name, so the fridge can keep them.
+        self.cacheable = path.endswith(".woff2")
         if path == "/api/board":
             with lock:
                 self.send_json(build_board(load_config(), load_state(), datetime.date.today()))
