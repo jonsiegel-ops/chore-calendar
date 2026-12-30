@@ -17,6 +17,7 @@
   var $todayEvents = document.getElementById("today-events");
   var $weather = document.getElementById("weather");
   var $countdowns = document.getElementById("countdowns");
+  var todayWarnings = [];
   var todayEvents = null;   // null until loaded; hidden when no calendar is set up
   var calendarSetUp = false;
   var weather = null;
@@ -280,7 +281,7 @@
     var now = new Date();
     var nowHHMM = pad(now.getHours()) + ":" + pad(now.getMinutes());
     $todayEvents.innerHTML = "";
-    if (!todayEvents.length) $todayEvents.appendChild(el("div", "today-empty", "Nothing on the calendar today"));
+    if (!todayEvents.length && !todayWarnings.length) $todayEvents.appendChild(el("div", "today-empty", "Nothing on the calendar today"));
     todayEvents.forEach(function (ev) {
       // Fade out events that are over (timed events only; all-day ones last all day).
       var over = !ev.all_day && (ev.end || ev.start) < nowHHMM;
@@ -290,6 +291,7 @@
       row.appendChild(el("span", "today-title", ev.title));
       $todayEvents.appendChild(row);
     });
+    todayWarnings.forEach(function (w) { $todayEvents.appendChild(el("div", "today-empty", "⚠️ " + w)); });
   }
 
   function showTodayCard() {
@@ -301,6 +303,7 @@
   function loadToday() {
     return api("GET", "/api/calendar?days=1").then(function (data) {
       calendarSetUp = data.configured;
+      todayWarnings = data.warnings;
       todayEvents = data.days.length ? data.days[0].events : [];
       renderToday();
       showTodayCard();

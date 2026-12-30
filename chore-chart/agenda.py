@@ -31,6 +31,8 @@ WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 
 _cache = {}  # calendar id -> {"url", "text", "next_fetch", "error"}
 _ha_last = {}  # calendar id -> (entity_id, events) from the last successful read
+_ha_logged = {}  # calendar id -> last summary logged, so the log only shows changes
+HA_DAYS = 14  # always ask Home Assistant for the same window, so every page agrees
 _cache_lock = threading.Lock()
 
 
@@ -165,7 +167,27 @@ def _ha_events(cal, first, last, warnings):
             e = e if e > s else s + datetime.timedelta(days=1)
         events.append((s, max(e, s), all_day, str(ev.get("summary") or ""), str(ev.get("location") or "")))
     _ha_last[cal["id"]] = (cal["entity_id"], events)
+    _log_ha_result(cal, events, first, last)
     return events
+
+
+def _log_ha_result(cal, events, first, last):
+    """Log what Home Assistant returned, whenever it changes.
+
+    Some calendar servers return repeating events with their original date instead of
+    the coming one. Those can't be placed on a day, so name them here.
+    """
+    def day(value):
+        return value.date() if isinstance(value, datetime.datetime) else value
+    stray = sorted({title or "(No title)" for start, end, _, title, _ in events if day(end) < first or day(start) > last})
+    today = sum(1 for start, end, all_day, _, _ in events
+                if day(start) <= first and (day(end) > first if all_day else day(end) >= first))
+    message = f"Calendar “{cal['name']}”: Home Assistant returned {len(events)} events, {today} for today"
+    if stray:
+        message += f"; ignored {len(stray)} with dates outside the next {HA_DAYS} days: {', '.join(stray[:10])}"
+    if _ha_logged.get(cal["id"]) != message:
+        _ha_logged[cal["id"]] = message
+        print(message, flush=True)
 
 
 # ---------------------------------------------------------------- agenda
@@ -179,7 +201,8 @@ def agenda(calendars, cache_dir, days=14):
     for cal in calendars:
         try:
             if cal.get("source") == "ha":
-                events = _ha_events(cal, span[0], span[-1], warnings)
+                last_day = today + datetime.timedelta(days=max(days, HA_DAYS) - 1)
+                events = _ha_events(cal, today, last_day, warnings)
             else:
                 events = _ical_events(cal, cache_dir, span[0], span[-1], warnings)
         except SourceError as e:
