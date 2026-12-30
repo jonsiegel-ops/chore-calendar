@@ -33,6 +33,10 @@ _cache = {}  # calendar id -> {"url", "text", "next_fetch", "error"}
 _ha_last = {}  # calendar id -> (entity_id, events) from the last successful read
 _ha_logged = {}  # calendar id -> last summary logged, so the log only shows changes
 HA_DAYS = 14  # always ask Home Assistant for the same window, so every page agrees
+# Ask for this much extra on each side. When one occurrence of a repeating event is
+# moved, a server may only match the series on its regular dates; a narrow request then
+# misses the moved one. Five weeks covers weekly and monthly events.
+HA_MARGIN = datetime.timedelta(days=35)
 _cache_lock = threading.Lock()
 
 
@@ -143,8 +147,8 @@ def _ha_time(value):
 def _ha_events(cal, first, last, warnings):
     if not ha.available():
         raise SourceError(f"“{cal['name']}” is a Home Assistant calendar, which only works when running as a Home Assistant app.")
-    start = datetime.datetime.combine(first, datetime.time()).astimezone()
-    end = datetime.datetime.combine(last + datetime.timedelta(days=1), datetime.time()).astimezone()
+    start = datetime.datetime.combine(first - HA_MARGIN, datetime.time()).astimezone()
+    end = datetime.datetime.combine(last + HA_MARGIN + datetime.timedelta(days=1), datetime.time()).astimezone()
     try:
         found = ha.get("/calendars/" + urllib.parse.quote(cal["entity_id"]),
                         {"start": start.isoformat(), "end": end.isoformat()})
@@ -179,12 +183,13 @@ def _log_ha_result(cal, events, first, last):
     """
     def day(value):
         return value.date() if isinstance(value, datetime.datetime) else value
-    stray = sorted({title or "(No title)" for start, end, _, title, _ in events if day(end) < first or day(start) > last})
+    stray = sorted({title or "(No title)" for start, end, _, title, _ in events 
+                    if day(end) < first - HA_MARGIN or day(start) > last + HA_MARGIN})
     today = sum(1 for start, end, all_day, _, _ in events
                 if day(start) <= first and (day(end) > first if all_day else day(end) >= first))
     message = f"Calendar “{cal['name']}”: Home Assistant returned {len(events)} events, {today} for today"
     if stray:
-        message += f"; ignored {len(stray)} with dates outside the next {HA_DAYS} days: {', '.join(stray[:10])}"
+        message += f"; ignored {len(stray)} with dates outside the period asked for: {', '.join(stray[:10])}"
     if _ha_logged.get(cal["id"]) != message:
         _ha_logged[cal["id"]] = message
         print(message, flush=True)
